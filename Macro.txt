@@ -1,0 +1,154 @@
+
+' INGRESO DE DATOS MEDIANTE BOTON INGRESO NUEVO
+
+Sub IngresoInventario()
+
+    Dim ws As Worksheet
+    Dim fila As Long
+    Dim ultimaFila As Long
+    Dim i As Long
+    Dim nombre As String
+    Dim unidad As String
+    Dim proveedor As String
+    Dim cantidad As Double
+    Dim precio As Double
+    Dim ultimoID As Long
+    Dim nuevoID As String
+    Dim encontrado As Boolean
+    Set ws = Worksheets("Inventario")
+    ' INGRESO DE DATOS PRODUCTO NUEVO
+    nombre = InputBox("Nombre del producto:")
+    If nombre = "" Then Exit Sub
+    unidad = InputBox("Unidad de medida (kg, g, L, ml, unidad):")
+    If unidad = "" Then Exit Sub
+    cantidad = Val(InputBox("Cantidad:"))
+    If cantidad <= 0 Then
+        MsgBox "Cantidad inválida."
+        Exit Sub
+    End If
+    precio = Val(InputBox("Precio unitario:"))
+    If precio <= 0 Then
+        MsgBox "Precio inválido."
+        Exit Sub
+    End If
+    proveedor = InputBox("Proveedor:")
+    ' BUSCAR SI YA EXISTE EL LOTE
+    ultimaFila = ws.Cells(ws.Rows.Count, "C").End(xlUp).Row
+    encontrado = False
+    If ultimaFila >= 3 Then
+        For i = 3 To ultimaFila
+            If Trim(UCase(ws.Cells(i, "C").Value)) = Trim(UCase(nombre)) _
+            And Trim(UCase(ws.Cells(i, "I").Value)) = Trim(UCase(proveedor)) _
+            And ws.Cells(i, "F").Value = precio Then
+                ws.Cells(i, "D").Value = ws.Cells(i, "D").Value + cantidad
+                encontrado = True
+                MsgBox "Cantidad actualizada correctamente."
+                Exit For
+            End If
+        Next i
+    End If
+    ' SI NO EXISTE, CREAR NUEVO LOTE
+    If encontrado = False Then
+        fila = ultimaFila + 1
+        If fila < 3 Then fila = 3
+ ' CREAR ID LOTE NUEVO
+        If fila = 3 Then
+            ultimoID = 0
+        Else
+            ultimoID = Val(Replace(ws.Cells(fila - 1, "J").Value, "LOT-", ""))
+        End If
+        nuevoID = "LOT-" & Format(ultimoID + 1, "000000")
+        ws.Cells(fila, "J").Value = nuevoID
+        ws.Cells(fila, "C").Value = nombre
+        ws.Cells(fila, "D").Value = cantidad
+        ws.Cells(fila, "E").Value = unidad
+        ws.Cells(fila, "F").Value = precio
+        ws.Cells(fila, "I").Value = proveedor
+        MsgBox "Nuevo producto agregado correctamente."
+    End If
+End Sub
+
+'INGRESO DE DATOS DESDE TABLA DEL PANEL MEDIANTE BOTON
+
+Sub IngresarInventarioBot()
+
+ Dim wsP As Worksheet
+    Dim wsI As Worksheet
+    Set wsP = Sheets("Panel")
+    Set wsI = Sheets("Inventario")
+    Dim producto As String
+    Dim cantidad As Double
+    Dim proveedor As String
+    Dim precio As Double
+    
+    producto = wsP.Range("O3").Value
+    cantidad = wsP.Range("H4").Value
+    proveedor = wsP.Range("E4").Value
+    precio = wsP.Range("F4").Value
+    
+    If producto = "" Or cantidad <= 0 Then
+        MsgBox "Producto o cantidad inválida", vbExclamation
+        Exit Sub
+    End If
+
+    Dim lastRow As Long
+    lastRow = wsI.Cells(wsI.Rows.Count, "C").End(xlUp).Row
+    Dim i As Long
+    Dim encontrado As Boolean
+    encontrado = False
+    
+    ' BUSCAR LOTE EXISTENTE
+    For i = 2 To lastRow
+        If wsI.Cells(i, "C").Value = producto And _
+           wsI.Cells(i, "I").Value = proveedor And _
+           wsI.Cells(i, "F").Value = precio Then
+            wsI.Cells(i, "D").Value = wsI.Cells(i, "D").Value + cantidad
+            encontrado = True
+            MsgBox "Stock actualizado en lote existente", vbInformation
+            Exit For
+        End If
+    Next i
+    
+    ' CREAR NUEVO LOTE
+    If Not encontrado Then
+        Dim nuevaFila As Long
+        Dim base As Long
+        nuevaFila = lastRow + 1
+        base = 0
+        ' BUSCAR LOTE MISMO PRODUCTO
+        For i = 2 To lastRow
+            If wsI.Cells(i, "C").Value = producto Then
+                base = i
+                Exit For
+            End If
+        Next i
+        ' GENERADOR DE ID CORRELATIVO
+        Dim ultimoID As Long
+        Dim nuevoID As String
+        ultimoID = 0
+        For i = 2 To wsI.Cells(wsI.Rows.Count, "J").End(xlUp).Row
+            If wsI.Cells(i, "J").Value <> "" Then
+                If IsNumeric(Replace(wsI.Cells(i, "J").Value, "LOT-", "")) Then
+                    ultimoID = Application.Max(ultimoID, CLng(Replace(wsI.Cells(i, "J").Value, "LOT-", "")))
+                End If
+            End If
+        Next i
+        nuevoID = "LOT-" & Format(ultimoID + 1, "000000")
+        ' CREAR NUEVO LOTE SIN COPIAR FILA
+        wsI.Cells(nuevaFila, "C").Value = producto
+        wsI.Cells(nuevaFila, "D").Value = cantidad
+        ' conservar unidad si existe lote base
+        If base > 0 Then
+            wsI.Cells(nuevaFila, "E").Value = wsI.Cells(base, "E").Value
+        End If
+        wsI.Cells(nuevaFila, "F").Value = precio
+        wsI.Cells(nuevaFila, "I").Value = proveedor
+        wsI.Cells(nuevaFila, "J").Value = nuevoID
+        MsgBox "Nuevo lote creado: " & nuevoID, vbInformation
+    End If
+    ' LIMPIA TABLA PANEL
+    wsP.Range("H4").ClearContents
+    ' RESTAURAR BUSCARX
+    wsP.Range("E4").FormulaLocal = "=BUSCARX(C4;Inventario!K:K;Inventario!I:I)"
+    wsP.Range("F4").FormulaLocal = "=BUSCARX(C4;Inventario!K:K;Inventario!F:F)"
+End Sub
